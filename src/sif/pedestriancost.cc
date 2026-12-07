@@ -93,7 +93,7 @@ constexpr float kDefaultUnpavedPreference = 0.0f; // Factor between 0 and 1
 // Cost kept on a trail at full preference (CARTOHACK)
 constexpr float kTrailCostReduction = 0.5f;
 // Cost added on any other way at full preference (CARTOHACK)
-constexpr float kTownCostIncrease = 1.0f;
+constexpr float kTownCostIncrease = 3.0f;
 
 constexpr float kDefaultUseLit = 0.f;
 
