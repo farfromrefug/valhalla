@@ -89,6 +89,11 @@ const std::string kDefaultPedestrianType = "foot";
 // User propensity to use "hilly" roads. Ranges from a value of 0 (avoid
 // hills) to 1 (take hills when they offer a more direct, less time, path).
 constexpr float kDefaultUseHills = 0.5f;
+constexpr float kDefaultUnpavedPreference = 0.0f; // Factor between 0 and 1
+// Cost kept on a trail at full preference (CARTOHACK)
+constexpr float kTrailCostReduction = 0.5f;
+// Cost added on any other way at full preference (CARTOHACK)
+constexpr float kTownCostIncrease = 1.0f;
 
 constexpr float kDefaultUseLit = 0.f;
 
@@ -125,6 +130,7 @@ constexpr ranged_default_t<uint32_t>
 constexpr ranged_default_t<uint32_t> kTransitTransferMaxDistanceRange{0, kTransitTransferMaxDistance,
                                                                       50000}; // Max 50k
 constexpr ranged_default_t<float> kUseHillsRange{0.0f, kDefaultUseHills, 1.0f};
+constexpr ranged_default_t<float> kUnpavedPreferenceRange{0.0f, kDefaultUnpavedPreference, 1.0f};
 
 constexpr ranged_default_t<float> kBSSCostRange{0, kDefaultBssCost, kMaxPenalty};
 constexpr ranged_default_t<float> kBSSPenaltyRange{0, kDefaultBssPenalty, kMaxPenalty};
@@ -524,6 +530,8 @@ public:
   float speed_;                    // Pedestrian speed.
   float speedfactor_;              // Speed factor for costing. Based on speed.
   float walkway_factor_;           // Factor for favoring walkways and paths.
+  // CARTOHACK
+  float unpaved_preference_; // 0..1: how much trails are made cheaper than pavements
   float sidewalk_factor_;          // Factor for favoring sidewalks.
   float alley_factor_;             // Avoid alleys factor.
   float driveway_factor_;          // Avoid driveways factor.
@@ -636,6 +644,7 @@ PedestrianCost::PedestrianCost(const Costing& costing)
 
   mode_factor_ = costing_options.mode_factor();
   walkway_factor_ = costing_options.walkway_factor();
+  unpaved_preference_ = costing_options.unpaved_preference();
   sidewalk_factor_ = costing_options.sidewalk_factor();
   alley_factor_ = costing_options.alley_factor();
   driveway_factor_ = costing_options.driveway_factor();
@@ -766,6 +775,20 @@ Cost PedestrianCost::EdgeCost(const baldr::DirectedEdge* edge,
 
   factor *= edge->lit() + (!edge->lit() * unlit_factor_);
   factor *= EdgeFactor(edgeid);
+
+  // CARTOHACK: valhalla only ever makes trails dearer (rated ways cost more and are slower, nothing
+  // says a trail is nicer than a pavement). A trail is an unpaved way, a rated one, a path, a track
+  // or steps. With the preference it loses the extra cost of its rating and gets cheaper.
+  if (unpaved_preference_ > 0.0f &&
+      ((edge->surface() >= Surface::kCompacted && edge->surface() != Surface::kImpassable) ||
+       edge->sac_scale() != SacScale::kNone || edge->use() == Use::kPath ||
+       edge->use() == Use::kTrack || edge->use() == Use::kSteps)) {
+    factor -= kSacScaleCostFactor[static_cast<uint8_t>(edge->sac_scale())] * unpaved_preference_;
+    factor *= 1.0f - kTrailCostReduction * unpaved_preference_;
+  } else if (unpaved_preference_ > 0.0f) {
+    // and the rest, which is what a town is made of, is dearer: a trail loop stays out of it where it can
+    factor *= 1.0f + kTownCostIncrease * unpaved_preference_;
+  }
 
   // Slightly favor walkways/paths and penalize alleys and driveways.
   return {sec * factor, sec};
@@ -922,6 +945,9 @@ void ParsePedestrianCostOptions(const rapidjson::Document& doc,
   JSON_PBF_RANGED_DEFAULT(co, kBSSPenaltyRange, json, "/bss_rent_penalty", bike_share_penalty,
                           warnings);
   JSON_PBF_RANGED_DEFAULT(co, kUseHillsRange, json, "/use_hills", use_hills, warnings);
+  // CARTOHACK
+  JSON_PBF_RANGED_DEFAULT(co, kUnpavedPreferenceRange, json, "/unpaved_preference",
+                          unpaved_preference, warnings);
   JSON_PBF_RANGED_DEFAULT(co, kElevatorPenaltyRange, json, "/elevator_penalty", elevator_penalty,
                           warnings);
   JSON_PBF_RANGED_DEFAULT(co, kMultimodalStartEndMaxDistanceRange, json,
