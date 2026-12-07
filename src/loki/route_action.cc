@@ -131,8 +131,12 @@ void loki_worker_t::route(Api& request) {
   std::unordered_map<size_t, size_t> color_counts;
   try {
     auto* locations = options.mutable_locations();
-    locations->begin()->set_minimum_inbound_reachability(0);
-    locations->rbegin()->set_minimum_outbound_reachability(0);
+    // a route leaves its first location and arrives at its last, a round trip does both everywhere:
+    // a start on a dead end stub or a tiny island must not be picked over the roads next to it
+    if (options.action() != Options::round_trip) {
+      locations->begin()->set_minimum_inbound_reachability(0);
+      locations->rbegin()->set_minimum_outbound_reachability(0);
+    }
     auto locations_size = locations->size();
 
     // in case of auto_pedestrian costing, we 1) only allow two locations
