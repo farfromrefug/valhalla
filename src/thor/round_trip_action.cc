@@ -451,11 +451,8 @@ void thor_worker_t::round_trip(Api& request) {
     if (!approach_in) {
       throw valhalla_exception_t{442};
     }
-    // home by another way when there is one
-    approach_out = route_stretch(start, *origin, avoid_edges(*reader, {*approach_in}, kSharings[1]));
-    if (!approach_out) {
-      approach_out = route_stretch(start, *origin, {});
-    }
+    // the best way home is the best way there
+    approach_out = route_stretch(start, *origin, {});
     if (!approach_out) {
       throw valhalla_exception_t{442};
     }
