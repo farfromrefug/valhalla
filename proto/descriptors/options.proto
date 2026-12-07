@@ -423,6 +423,9 @@ message RoundTripOptions {
   oneof has_heading {
     float heading = 8;                                             // Direction in degrees clockwise from north that the far point of the loop is in
   }
+  oneof has_avoid_defects {
+    bool avoid_defects = 10;                                      // Repair loops with a U-turn or a small loop, and rank them last [default = true]
+  }
   bool approach = 9;                                               // The first location is where the way to the loop starts, the second is where the loop is
 }
 

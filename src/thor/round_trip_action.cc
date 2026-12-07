@@ -93,6 +93,7 @@ struct Parameters {
   float max_overlap;
   std::optional<float> heading;
   bool approach;
+  bool avoid_defects;
 };
 
 Parameters get_parameters(const valhalla::RoundTripOptions& options) {
@@ -105,7 +106,8 @@ Parameters get_parameters(const valhalla::RoundTripOptions& options) {
                                                        : kDefaultElevationGainTolerance,
           options.has_max_overlap_case() ? options.max_overlap() : kDefaultMaxOverlap,
           options.has_heading_case() ? std::optional<float>(options.heading()) : std::nullopt,
-          options.approach()};
+          options.approach(),
+          options.has_avoid_defects_case() ? options.avoid_defects() : true};
 }
 
 // a piece of the loop between two stops
@@ -299,7 +301,7 @@ std::vector<PointLL> loop_shape(GraphReader& reader, const Loop& loop) {
 }
 
 // how much a loop overlaps itself, where it crosses itself, how long it is and its elevation
-void measure(GraphReader& reader, Loop& loop) {
+void measure(GraphReader& reader, Loop& loop, bool count_defects = true) {
   loop.length = loop.cost = loop.gain = loop.loss = loop.overlap = 0;
   loop.crossings = 0;
   loop.edges.clear();
@@ -355,7 +357,10 @@ void measure(GraphReader& reader, Loop& loop) {
   loop.gain = climb.gain;
   loop.loss = climb.loss;
   loop.overlap = loop.length > 0 ? repeated / loop.length : 0;
-  loop.defects = CountDefects(loop_shape(reader, loop), loop.defect_spans);
+  // a trail goes out and back, round a summit, in hairpins: for a walker these are not faults
+  if (count_defects) {
+    loop.defects = CountDefects(loop_shape(reader, loop), loop.defect_spans);
+  }
   for (const auto& arrival : arrivals) {
     loop.crossings += arrival.second.size() > 1;
   }
@@ -458,7 +463,7 @@ void thor_worker_t::round_trip(Api& request) {
     }
     Loop approach;
     approach.stretches = {*approach_in, *approach_out};
-    measure(*reader, approach);
+    measure(*reader, approach, false);
     approach_length = approach.length;
     approach_gain = approach.gain;
     approach_loss = approach.loss;
@@ -512,7 +517,7 @@ void thor_worker_t::round_trip(Api& request) {
       next.stretches[k] = std::move(*replaced);
       next.turnaround = loop.turnaround;
       next.stops = loop.stops;
-      measure(*reader, next);
+      measure(*reader, next, parameters.avoid_defects);
       return next;
     }
     return std::nullopt;
@@ -560,7 +565,7 @@ void thor_worker_t::round_trip(Api& request) {
       }
       loop.stretches.push_back(std::move(*stretch));
     }
-    measure(*reader, loop);
+    measure(*reader, loop, parameters.avoid_defects);
     loop.stops = stops;
     return loop;
   };

@@ -1385,6 +1385,9 @@ void from_json(rapidjson::Document& doc, Options::Action action, Api& api) {
       round_trip.set_max_overlap(std::clamp(*overlap, 0.f, 1.f));
     }
     round_trip.set_approach(rapidjson::get<bool>(doc, "/round_trip/approach", false));
+    if (auto avoid = rapidjson::get_optional<bool>(doc, "/round_trip/avoid_defects")) {
+      round_trip.set_avoid_defects(*avoid);
+    }
     if (auto heading = fraction("/round_trip/heading")) {
       const float wrapped = std::fmod(*heading, 360.f);
       round_trip.set_heading(wrapped < 0 ? wrapped + 360.f : wrapped);

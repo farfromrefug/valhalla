@@ -25,6 +25,7 @@ Options of the `round_trip` object:
 | `elevation_gain` (optional) | `{"target": meters, "tolerance": fraction}`. Loops whose elevation gain is within the tolerance (default `0.3`) of the target come first. Needs tiles with elevation, otherwise it is ignored and a warning is returned. |
 | `max_overlap` (optional) | The share of the loop that may be travelled more than once. Default `0.1`. |
 | `heading` (optional) | A direction in degrees clockwise from north, `90` is east. The far point of every loop is within 45 degrees of it, seen from the start. When the roads reach no place in that direction, the direction is ignored. Ignored when there are locations to pass. |
+| `avoid_defects` (optional) | `true` repairs a loop with a U-turn or a small loop by routing it again, and ranks the ones that still have one last. `false` leaves them: out and back along a trail, round a summit or in hairpins are normal for a walker. Default `true`. |
 | `approach` (optional) | `true` when the first location is where the person starts and the second is where the loop is, a trailhead for example. The way there and the way home are walked once each and count in `length` and in the elevation gain: the loop is made for what is left. The locations after the second are places to pass. Default `false`. |
 
 Not supported: `date_time`, `multimodal` costing, other output formats than `json` and `pbf`.

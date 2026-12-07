@@ -662,6 +662,19 @@ TEST(RoundTrip, RoutesAgainAroundASmallLoop) {
   EXPECT_EQ(thor::CountDefects(shape, spans), 0);
   // round the outside, not round the block
   EXPECT_GT(length_km(api, 0), 5.0);
+
+  // for a walker the block is as good as any way: nothing is repaired
+  auto options = request("7");
+  options["/round_trip/avoid_defects"] = "0";
+  auto kept = gurka::do_action(Options::round_trip, map, {"S", "R"}, "pedestrian", options);
+  ASSERT_GE(kept.trip().routes_size(), 1);
+  std::vector<midgard::PointLL> kept_shape;
+  for (const auto& leg : kept.directions().routes(0).legs()) {
+    const auto points = midgard::decode<std::vector<midgard::PointLL>>(leg.shape());
+    kept_shape.insert(kept_shape.end(), kept_shape.empty() ? points.begin() : points.begin() + 1,
+                      points.end());
+  }
+  EXPECT_GT(thor::CountDefects(kept_shape, spans), 0);
 }
 
 TEST(RoundTrip, CanBeInterrupted) {
