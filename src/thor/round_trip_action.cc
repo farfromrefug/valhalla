@@ -174,13 +174,13 @@ valhalla::Location node_location(GraphReader& reader,
     if (edge->is_shortcut()) {
       continue;
     }
-    if (costing.Allowed(edge, tile, kDisallowShortcut) && added.insert(id).second) {
+    if (costing.Allowed(edge, tile, id, kDisallowShortcut) && added.insert(id).second) {
       add(id, 0, true);
     }
     graph_tile_ptr opposing_tile;
     const auto* opposing = reader.GetOpposingEdge(id, opposing_tile);
     const auto opposing_id = reader.GetOpposingEdgeId(id, opposing_tile);
-    if (opposing != nullptr && costing.Allowed(opposing, opposing_tile, kDisallowShortcut) &&
+    if (opposing != nullptr && costing.Allowed(opposing, opposing_tile, opposing_id, kDisallowShortcut) &&
         added.insert(opposing_id).second) {
       add(opposing_id, 1, false);
     }
