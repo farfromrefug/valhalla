@@ -423,6 +423,7 @@ message RoundTripOptions {
   oneof has_heading {
     float heading = 8;                                             // Direction in degrees clockwise from north that the far point of the loop is in
   }
+  bool approach = 9;                                               // The first location is where the way to the loop starts, the second is where the loop is
 }
 
 message Options {

@@ -43,7 +43,11 @@ void loki_worker_t::init_route(Api& request) {
   // need to check location size here instead of in parse_locations because of locate action needing
   // a different size
   // a round trip starts and ends at its only location, any others are places it has to go through
-  const auto min_locations = request.options().action() == Options::round_trip ? 1 : 2;
+  // (with an approach, the second one is where the loop is)
+  const auto min_locations =
+      request.options().action() == Options::round_trip
+          ? (request.options().round_trip_options().approach() ? 2 : 1)
+          : 2;
   if (request.options().locations_size() < min_locations) {
     throw valhalla_exception_t{120};
   };

@@ -279,6 +279,43 @@ TEST(RoundTrip, OffersOtherLoopsThroughAFarPlace) {
   EXPECT_NE(api.directions().routes(0).legs(0).shape(), api.directions().routes(1).legs(0).shape());
 }
 
+TEST(RoundTrip, WalksToTheLoopAndBack) {
+  // X is where the person is, the grid is where the loop is, and the way there counts in the length
+  const std::string ascii_map = R"(
+    X-----A-B-C-D
+          | | | |
+          E-F-G-H
+          | | | |
+          I-J-K-L
+  )";
+  const gurka::ways ways = {
+      {"XA", {{"highway", "residential"}}},   {"ABCD", {{"highway", "residential"}}},
+      {"EFGH", {{"highway", "residential"}}}, {"IJKL", {{"highway", "residential"}}},
+      {"AEI", {{"highway", "residential"}}},  {"BFJ", {{"highway", "residential"}}},
+      {"CGK", {{"highway", "residential"}}},  {"DHL", {{"highway", "residential"}}},
+  };
+  const auto layout = gurka::detail::map_to_coordinates(ascii_map, 100);
+  auto map = gurka::buildtiles(layout, ways, {}, {}, "test/data/gurka_round_trip_approach");
+
+  auto options = request("2.8");
+  options["/round_trip/approach"] = "1";
+  auto api = gurka::do_action(Options::round_trip, map, {"X", "F"}, "bicycle", options);
+
+  ASSERT_GE(api.trip().routes_size(), 1);
+  expect_closed(api, 0);
+  const auto& legs = api.trip().routes(0).legs();
+  // the way there, the loop (two legs) and the way home
+  ASSERT_EQ(legs.size(), 4);
+  EXPECT_NEAR(legs.begin()->location(0).ll().lat(), map.nodes.at("X").lat(), 1e-5);
+  EXPECT_NEAR(legs.begin()->location(0).ll().lng(), map.nodes.at("X").lng(), 1e-5);
+  EXPECT_NEAR(length_km(api, 0), 2.8, 0.28);
+  EXPECT_NEAR(api.trip().routes(0).round_trip().length_error(), 0, 0.1);
+
+  // an approach needs a second location
+  EXPECT_THROW(gurka::do_action(Options::round_trip, map, {"X"}, "bicycle", options),
+               valhalla_exception_t);
+}
+
 TEST(RoundTrip, SameSeedSameLoops) {
   const std::string ascii_map = R"(
     A-B-C-D

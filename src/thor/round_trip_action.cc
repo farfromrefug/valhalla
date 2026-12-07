@@ -65,6 +65,8 @@ constexpr float kRepairOverlapMargin = 0.02f;
 constexpr float kVariantMinShare = 0.15f;
 constexpr float kVariantMaxShare = 0.35f;
 constexpr float kVariantMargin = 500.f;
+// the loop is at least this share of the length wanted, however long the way to it is
+constexpr float kMinLoopShare = 0.2f;
 // loops that share more than this part of their roads are the same loop
 constexpr float kSameLoopShare = 0.9f;
 // how much the costing's liking of the roads counts when a turnaround is picked, and how much the
@@ -90,6 +92,7 @@ struct Parameters {
   float elevation_gain_tolerance;
   float max_overlap;
   std::optional<float> heading;
+  bool approach;
 };
 
 Parameters get_parameters(const valhalla::RoundTripOptions& options) {
@@ -101,7 +104,8 @@ Parameters get_parameters(const valhalla::RoundTripOptions& options) {
           options.has_elevation_gain_tolerance_case() ? options.elevation_gain_tolerance()
                                                        : kDefaultElevationGainTolerance,
           options.has_max_overlap_case() ? options.max_overlap() : kDefaultMaxOverlap,
-          options.has_heading_case() ? std::optional<float>(options.heading()) : std::nullopt};
+          options.has_heading_case() ? std::optional<float>(options.heading()) : std::nullopt,
+          options.approach()};
 }
 
 // a piece of the loop between two stops
@@ -388,24 +392,21 @@ void thor_worker_t::round_trip(Api& request) {
   adjust_locations(request);
   controller = AttributesController(options);
   const auto costing = parse_costing(request);
-  const auto parameters = get_parameters(options.round_trip_options());
+  auto parameters = get_parameters(options.round_trip_options());
+  const float requested_length = parameters.length;
 
+  // with an approach the first location is where the person starts, the loop is around the second
+  std::optional<valhalla::Location> origin;
+  if (parameters.approach) {
+    origin = options.locations().Get(0);
+    options.mutable_locations()->DeleteSubrange(0, 1);
+  }
   const auto& locations = options.locations();
   const valhalla::Location start = locations.Get(0);
   std::vector<valhalla::Location> passes(locations.begin() + 1, locations.end());
 
-  // one expansion from the start has all the places we could turn around at
-  const float reach = parameters.length / 2.f;
-  const float min_reach =
-      passes.empty() ? reach * (1.f - parameters.length_tolerance) * kMinReachShare
-                     : reach * kMinReachShareWithPasses;
   round_trip_gen.set_interrupt(interrupt);
   bidir_astar.set_interrupt(interrupt);
-  const auto turnarounds =
-      round_trip_gen.Expand(request, *reader, mode_costing, mode, min_reach, reach * kReachHeadroom);
-  const bool has_elevation =
-      std::any_of(turnarounds.begin(), turnarounds.end(),
-                  [](const Turnaround& turnaround) { return turnaround.gain + turnaround.loss > 0; });
 
   // routes a stretch between two stops which may not use the given edges. The warnings of a search
   // stay with the stretch: only the loops that come out of it count. Loops that share a stop
@@ -441,6 +442,45 @@ void thor_worker_t::round_trip(Api& request) {
     routed.emplace(std::move(key), stretch);
     return stretch;
   };
+
+  // the way to the loop and the way home from it, walked once each, count in the length and the gain
+  std::optional<Stretch> approach_in, approach_out;
+  float approach_length = 0, approach_gain = 0, approach_loss = 0;
+  if (origin) {
+    approach_in = route_stretch(*origin, start, {});
+    if (!approach_in) {
+      throw valhalla_exception_t{442};
+    }
+    // home by another way when there is one
+    approach_out = route_stretch(start, *origin, avoid_edges(*reader, {*approach_in}, kSharings[1]));
+    if (!approach_out) {
+      approach_out = route_stretch(start, *origin, {});
+    }
+    if (!approach_out) {
+      throw valhalla_exception_t{442};
+    }
+    Loop approach;
+    approach.stretches = {*approach_in, *approach_out};
+    measure(*reader, approach);
+    approach_length = approach.length;
+    approach_gain = approach.gain;
+    approach_loss = approach.loss;
+    parameters.length = std::max(parameters.length - approach_length, kMinLoopShare * parameters.length);
+    if (parameters.elevation_gain > 0) {
+      parameters.elevation_gain = std::max(parameters.elevation_gain - approach_gain, 0.f);
+    }
+  }
+
+  // one expansion from the start of the loop has all the places we could turn around at
+  const float reach = parameters.length / 2.f;
+  const float min_reach =
+      passes.empty() ? reach * (1.f - parameters.length_tolerance) * kMinReachShare
+                     : reach * kMinReachShareWithPasses;
+  const auto turnarounds =
+      round_trip_gen.Expand(request, *reader, mode_costing, mode, min_reach, reach * kReachHeadroom);
+  const bool has_elevation =
+      std::any_of(turnarounds.begin(), turnarounds.end(),
+                  [](const Turnaround& turnaround) { return turnaround.gain + turnaround.loss > 0; });
 
   // routes the stretch of a loop that has a defect again, without the road the defect is on
   auto repair = [&](const Loop& loop,
@@ -929,16 +969,24 @@ void thor_worker_t::round_trip(Api& request) {
       }
     }
     auto* route = trip.mutable_routes()->Add();
-    for (auto stretch : loop->stretches) {
+    std::vector<Stretch> stretches;
+    if (approach_in) {
+      stretches.push_back(*approach_in);
+    }
+    stretches.insert(stretches.end(), loop->stretches.begin(), loop->stretches.end());
+    if (approach_out) {
+      stretches.push_back(*approach_out);
+    }
+    for (auto stretch : stretches) {
       thor::TripLegBuilder::Build(options, controller, *reader, mode_costing, stretch.path.cbegin(),
                                   stretch.path.cend(), stretch.origin, stretch.destination,
                                   *route->mutable_legs()->Add(), {bidir_astar.name()}, interrupt);
     }
     auto* info = route->mutable_round_trip();
-    info->set_length_error(loop->length / parameters.length - 1.f);
+    info->set_length_error((loop->length + approach_length) / requested_length - 1.f);
     info->set_overlap(loop->overlap);
-    info->set_elevation_gain(loop->gain);
-    info->set_elevation_loss(loop->loss);
+    info->set_elevation_gain(loop->gain + approach_gain);
+    info->set_elevation_loss(loop->loss + approach_loss);
     info->set_crossings(loop->crossings);
     if (loop->turnaround) {
       info->mutable_turnaround()->set_lat(loop->turnaround->lat());
