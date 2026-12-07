@@ -371,6 +371,7 @@ message Costing {
     oneof has_use_curvature {
       float use_curvature = 100;
     }
+
   }
 
   oneof has_options {
@@ -394,6 +395,31 @@ message LinearFeatureCost {
   repeated Location shape = 2;                                   // This is where the actual line geometry goes
   double cost_factor = 3;
   uint32 allow_types = 5;                                        // whether edges along this shape may be used unconditionally
+}
+
+message RoundTripOptions {
+  float length = 1;                                                // Wanted loop length in kilometers
+  oneof has_length_tolerance {
+    float length_tolerance = 2;                                    // Accepted relative length error [default = 0.1]
+  }
+  oneof has_candidates {
+    uint32 candidates = 3;                                         // Maximum number of loops to return [default = 3]
+  }
+  uint32 seed = 4;                                                 // Makes the choice of loops reproducible
+  float elevation_gain = 5;                                        // Wanted elevation gain in meters, 0 = no target
+  oneof has_elevation_gain_tolerance {
+    float elevation_gain_tolerance = 6;                            // Accepted relative gain error [default = 0.3]
+  }
+  oneof has_max_overlap {
+    float max_overlap = 7;                                         // Share of the loop that may be travelled twice [default = 0.1]
+  }
+  oneof has_heading {
+    float heading = 8;                                             // Direction in degrees clockwise from north that the far point of the loop is in
+  }
+  oneof has_avoid_defects {
+    bool avoid_defects = 10;                                      // Repair loops with a U-turn or a small loop, and rank them last [default = true]
+  }
+  bool approach = 9;                                               // The first location is where the way to the loop starts, the second is where the loop is
 }
 
 message Options {
@@ -427,6 +453,7 @@ message Options {
     centroid = 11;
     status = 12;
     tile = 13;
+    round_trip = 14;
   }
 
   enum DateTimeType {
@@ -563,4 +590,5 @@ message Options {
   TileOptions tile_options = 64;                                   // additional /tile specific options
   repeated Levels exclude_levels = 65;                             // Levels to exclude within the exclude_polygon at the same index
   uint32 expansion_max_distance = 66;                              // Maximum path distance in meters for expansion. 0 = disabled.
+  RoundTripOptions round_trip_options = 67;                        // Options of the /round_trip action
 }
