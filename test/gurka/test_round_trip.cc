@@ -316,6 +316,32 @@ TEST(RoundTrip, WalksToTheLoopAndBack) {
                valhalla_exception_t);
 }
 
+TEST(RoundTrip, GravelBikePrefersTheTrackToTheSingletrack) {
+  // the path is shorter, the track goes round
+  const std::string ascii_map = R"(
+    A-----C
+     \   /
+      \ /
+       B
+  )";
+  const gurka::ways ways = {
+      {"AC", {{"highway", "path"}, {"surface", "grass"}, {"bicycle", "yes"}}},
+      {"ABC", {{"highway", "track"}, {"surface", "gravel"}}},
+  };
+  const auto layout = gurka::detail::map_to_coordinates(ascii_map, 100);
+  auto map = gurka::buildtiles(layout, ways, {}, {}, "test/data/gurka_round_trip_singletrack");
+
+  auto gravel = gurka::do_action(Options::route, map, {"A", "C"}, "bicycle",
+                                 {{"/costing_options/bicycle/bicycle_type", "Cross"},
+                                  {"/costing_options/bicycle/unpaved_preference", "1"}});
+  gurka::assert::raw::expect_path(gravel, {"ABC"});
+
+  auto mountain = gurka::do_action(Options::route, map, {"A", "C"}, "bicycle",
+                                   {{"/costing_options/bicycle/bicycle_type", "Mountain"},
+                                    {"/costing_options/bicycle/unpaved_preference", "1"}});
+  gurka::assert::raw::expect_path(mountain, {"AC"});
+}
+
 TEST(RoundTrip, SameSeedSameLoops) {
   const std::string ascii_map = R"(
     A-B-C-D

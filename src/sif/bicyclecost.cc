@@ -747,8 +747,10 @@ Cost BicycleCost::EdgeCost(const baldr::DirectedEdge* edge,
   // for rougher surfaces (amount depends on on the bicycle type). Weighted grade (relative
   // measure of elevation change along the edge) modulates speed based on elevation changes.
   float surface_speed_factor = surface_speed_factor_[static_cast<uint32_t>(edge->surface())];
+  // a path is singletrack, only a mountain bike prefers it to a track
   if (unpaved_preference_ > 0.0f && edge->surface() >= Surface::kCompacted &&
-      edge->surface() != Surface::kImpassable) {
+      edge->surface() != Surface::kImpassable &&
+      (edge->surface() != Surface::kPath || type_ == BicycleType::kMountain)) {
     // CARTOHACK: valhalla only ever slows down on unpaved ways, so it never picks them over
     // tarmac. Make them as fast as paved ones and cheaper per second as the preference grows.
     surface_speed_factor += (1.0f - surface_speed_factor) * unpaved_preference_;
