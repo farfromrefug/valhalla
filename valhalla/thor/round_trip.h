@@ -17,14 +17,14 @@ namespace thor {
  * A place where a loop could turn around, found by expanding from the start.
  */
 struct Turnaround {
-  uint32_t label;          // index of the edge label of the cheapest path to this place
-  midgard::PointLL ll;     // where it is
-  float distance;          // meters along that path
-  float cost_per_meter;    // how little the costing minds this road, lower is better
-  float gain;              // elevation gained along that path in meters
-  float loss;              // elevation lost along that path in meters
-  float bearing;           // degrees clockwise from north, as seen from the start
-  bool junction;           // more than one way on from here, as opposed to a dead end or a bend
+  uint32_t label;       // index of the edge label of the cheapest path to this place
+  midgard::PointLL ll;  // where it is
+  float distance;       // meters along that path
+  float cost_per_meter; // how little the costing minds this road, lower is better
+  float gain;           // elevation gained along that path in meters
+  float loss;           // elevation lost along that path in meters
+  float bearing;        // degrees clockwise from north, as seen from the start
+  bool junction;        // more than one way on from here, as opposed to a dead end or a bend
 };
 
 /**

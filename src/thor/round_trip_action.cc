@@ -103,7 +103,7 @@ Parameters get_parameters(const valhalla::RoundTripOptions& options) {
           options.seed(),
           options.elevation_gain(),
           options.has_elevation_gain_tolerance_case() ? options.elevation_gain_tolerance()
-                                                       : kDefaultElevationGainTolerance,
+                                                      : kDefaultElevationGainTolerance,
           options.has_max_overlap_case() ? options.max_overlap() : kDefaultMaxOverlap,
           options.has_heading_case() ? std::optional<float>(options.heading()) : std::nullopt,
           options.approach(),
@@ -115,7 +115,8 @@ struct Stretch {
   std::vector<PathInfo> path;
   valhalla::Location origin;
   valhalla::Location destination;
-  // what the search had to say, it is only passed on when the stretch is part of a loop that is returned
+  // what the search had to say, it is only passed on when the stretch is part of a loop that is
+  // returned
   std::vector<valhalla::CodedDescription> warnings;
 };
 
@@ -186,7 +187,8 @@ valhalla::Location node_location(GraphReader& reader,
     graph_tile_ptr opposing_tile;
     const auto* opposing = reader.GetOpposingEdge(id, opposing_tile);
     const auto opposing_id = reader.GetOpposingEdgeId(id, opposing_tile);
-    if (opposing != nullptr && costing.Allowed(opposing, opposing_tile, opposing_id, kDisallowShortcut) &&
+    if (opposing != nullptr &&
+        costing.Allowed(opposing, opposing_tile, opposing_id, kDisallowShortcut) &&
         added.insert(opposing_id).second) {
       add(opposing_id, 1, false);
     }
@@ -234,9 +236,8 @@ valhalla::Location continuing(const valhalla::Location& stop, const GraphId& arr
 
 // the edges of earlier stretches that a later stretch may not use, apart from the ones near either
 // end of the earlier stretch
-std::vector<sif::AvoidEdge> avoid_edges(GraphReader& reader,
-                                        const std::vector<Stretch>& stretches,
-                                        const Sharing& sharing) {
+std::vector<sif::AvoidEdge>
+avoid_edges(GraphReader& reader, const std::vector<Stretch>& stretches, const Sharing& sharing) {
   std::vector<sif::AvoidEdge> avoid;
   auto add = [&](const GraphId& id) {
     avoid.push_back({id, 1.0});
@@ -318,9 +319,8 @@ void measure(GraphReader& reader, Loop& loop, bool count_defects = true) {
       const uint64_t key =
           std::min<uint64_t>(info.edgeid, reader.GetOpposingEdgeId(info.edgeid, tile));
       const float begin = i == 0 ? percent_along(stretch.origin, info.edgeid, 0) : 0.f;
-      const float end = i + 1 == stretch.path.size()
-                            ? percent_along(stretch.destination, info.edgeid, 1)
-                            : 1.f;
+      const float end =
+          i + 1 == stretch.path.size() ? percent_along(stretch.destination, info.edgeid, 1) : 1.f;
       const float used = std::max(0.f, end - begin);
       loop.length += used * edge->length();
       if (info.edgeid == GraphId(key)) {
@@ -467,7 +467,8 @@ void thor_worker_t::round_trip(Api& request) {
     approach_length = approach.length;
     approach_gain = approach.gain;
     approach_loss = approach.loss;
-    parameters.length = std::max(parameters.length - approach_length, kMinLoopShare * parameters.length);
+    parameters.length =
+        std::max(parameters.length - approach_length, kMinLoopShare * parameters.length);
     if (parameters.elevation_gain > 0) {
       parameters.elevation_gain = std::max(parameters.elevation_gain - approach_gain, 0.f);
     }
@@ -475,9 +476,9 @@ void thor_worker_t::round_trip(Api& request) {
 
   // one expansion from the start of the loop has all the places we could turn around at
   const float reach = parameters.length / 2.f;
-  const float min_reach =
-      passes.empty() ? reach * (1.f - parameters.length_tolerance) * kMinReachShare
-                     : reach * kMinReachShareWithPasses;
+  const float min_reach = passes.empty()
+                              ? reach * (1.f - parameters.length_tolerance) * kMinReachShare
+                              : reach * kMinReachShareWithPasses;
   const auto turnarounds =
       round_trip_gen.Expand(request, *reader, mode_costing, mode, min_reach, reach * kReachHeadroom);
   const bool has_elevation =
@@ -526,8 +527,7 @@ void thor_worker_t::round_trip(Api& request) {
   // routes a loop through the stops, the first stretch may already be known. Later stretches avoid
   // the earlier ones, with more room to share the ends of them each time there is no other way.
   auto route_stops = [&](const std::vector<valhalla::Location>& stops, std::optional<Stretch> first,
-                         const std::vector<sif::AvoidEdge>& extra_avoid =
-                             {}) -> std::optional<Loop> {
+                         const std::vector<sif::AvoidEdge>& extra_avoid = {}) -> std::optional<Loop> {
     Loop loop;
     for (size_t i = 0; i + 1 < stops.size(); ++i) {
       std::optional<Stretch> stretch;
@@ -606,8 +606,7 @@ void thor_worker_t::round_trip(Api& request) {
       return !parameters.heading ||
              angle_between(turnaround.bearing, *parameters.heading) <= kHeadingWindow;
     };
-    const bool heading_has_places =
-        std::any_of(turnarounds.begin(), turnarounds.end(), in_heading);
+    const bool heading_has_places = std::any_of(turnarounds.begin(), turnarounds.end(), in_heading);
     for (const auto& turnaround : turnarounds) {
       if (heading_has_places && !in_heading(turnaround)) {
         continue;
@@ -760,9 +759,9 @@ void thor_worker_t::round_trip(Api& request) {
         }();
         for (size_t variant = 0; variant < 2 * parameters.candidates && total > 4 * kVariantMargin;
              ++variant) {
-          const float width = std::uniform_real_distribution<float>(kVariantMinShare,
-                                                                    kVariantMaxShare)(random) *
-                              total;
+          const float width =
+              std::uniform_real_distribution<float>(kVariantMinShare, kVariantMaxShare)(random) *
+              total;
           const float from = std::uniform_real_distribution<float>(0.f, total - width)(random);
           std::vector<sif::AvoidEdge> avoid;
           float offset = 0;
@@ -792,13 +791,15 @@ void thor_worker_t::round_trip(Api& request) {
       const float closing = loop->stretches.back().path.back().path_distance;
       const float needed = parameters.length - loop->length;
       auto badness = [&](const Turnaround& turnaround, float target, const PointLL* near) {
-        const float estimate = turnaround.distance + kWayHomeDetour * last_pass.Distance(turnaround.ll);
+        const float estimate =
+            turnaround.distance + kWayHomeDetour * last_pass.Distance(turnaround.ll);
         float nearest = 180.f;
         for (size_t i = 1; i < points.size(); ++i) {
-          nearest = std::min(nearest, angle_between(turnaround.bearing,
-                                                    points.front().Heading(points[i])));
+          nearest =
+              std::min(nearest, angle_between(turnaround.bearing, points.front().Heading(points[i])));
         }
-        float value = std::fabs(estimate - target) / target + kAwayFromPassesWeight * (1.f - nearest / 180.f);
+        float value =
+            std::fabs(estimate - target) / target + kAwayFromPassesWeight * (1.f - nearest / 180.f);
         if (near != nullptr) {
           value += angle_between(turnaround.bearing, points.front().Heading(*near)) / 180.f;
         }
@@ -824,8 +825,9 @@ void thor_worker_t::round_trip(Api& request) {
         }
         std::vector<size_t> order_of_sectors(sectors);
         std::iota(order_of_sectors.begin(), order_of_sectors.end(), 0);
-        std::sort(order_of_sectors.begin(), order_of_sectors.end(),
-                  [&](size_t first, size_t second) { return best_value[first] < best_value[second]; });
+        std::sort(order_of_sectors.begin(), order_of_sectors.end(), [&](size_t first, size_t second) {
+          return best_value[first] < best_value[second];
+        });
         for (const auto sector : order_of_sectors) {
           if (best[sector] != nullptr && picked.size() < limit) {
             picked.push_back(best[sector]);
@@ -946,7 +948,8 @@ void thor_worker_t::round_trip(Api& request) {
   }
   if (parameters.elevation_gain > 0 && has_elevation &&
       std::none_of(chosen.begin(), chosen.end(), [&](const Loop* loop) {
-        return GainError(loop->gain, parameters.elevation_gain) <= parameters.elevation_gain_tolerance;
+        return GainError(loop->gain, parameters.elevation_gain) <=
+               parameters.elevation_gain_tolerance;
       })) {
     add_warning(request, 406);
     // a loop through the places to pass climbs more than wanted before it is made any longer

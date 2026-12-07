@@ -167,11 +167,11 @@ void Climb::Add(float mean_elevation, float length) {
 }
 
 std::vector<Turnaround> RoundTripExpansion::Expand(valhalla::Api& api,
-                                          baldr::GraphReader& reader,
-                                          const sif::mode_costing_t& costings,
-                                          const sif::TravelMode mode,
-                                          float min_distance,
-                                          float max_distance) {
+                                                   baldr::GraphReader& reader,
+                                                   const sif::mode_costing_t& costings,
+                                                   const sif::TravelMode mode,
+                                                   float min_distance,
+                                                   float max_distance) {
   max_distance_ = max_distance;
 
   // the expansion only starts from the first location, the others are places to pass
@@ -223,8 +223,8 @@ std::vector<PathInfo> RoundTripExpansion::Path(uint32_t label_index) const {
 }
 
 ExpansionRecommendation RoundTripExpansion::ShouldExpand(baldr::GraphReader& reader,
-                                                const sif::EdgeLabel& pred,
-                                                const ExpansionType) {
+                                                         const sif::EdgeLabel& pred,
+                                                         const ExpansionType) {
   const auto index = edgestatus_.Get(pred.edgeid(), pred.path_id()).index();
   if (climbs_.size() <= index) {
     climbs_.resize(index + 1);

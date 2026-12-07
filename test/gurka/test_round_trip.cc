@@ -1,7 +1,6 @@
 #include "baldr/rapidjson_utils.h"
-#include "gurka.h"
-
 #include "exceptions.h"
+#include "gurka.h"
 #include "midgard/pointll.h"
 #include "test.h"
 #include "thor/round_trip.h"
@@ -197,8 +196,8 @@ TEST(RoundTrip, WorksWithEveryCosting) {
   const auto layout = gurka::detail::map_to_coordinates(ring_map, 100);
   auto map = gurka::buildtiles(layout, ways, {}, {}, "test/data/gurka_round_trip_ring");
 
-  for (const auto* costing : {"auto", "bicycle", "bus", "motor_scooter", "motorcycle", "pedestrian",
-                              "taxi", "truck"}) {
+  for (const auto* costing :
+       {"auto", "bicycle", "bus", "motor_scooter", "motorcycle", "pedestrian", "taxi", "truck"}) {
     auto api = gurka::do_action(Options::round_trip, map, {"A"}, costing, request("1.8"));
     ASSERT_GE(api.trip().routes_size(), 1) << costing;
     expect_closed(api, 0);
@@ -393,9 +392,7 @@ TEST(RoundTrip, LengthIsRequired) {
   try {
     gurka::do_action(Options::round_trip, map, {"A"}, "bicycle", {});
     FAIL() << "expected an error";
-  } catch (const valhalla_exception_t& e) {
-    EXPECT_EQ(e.code, 116);
-  }
+  } catch (const valhalla_exception_t& e) { EXPECT_EQ(e.code, 116); }
 }
 
 TEST(RoundTrip, DateTimeIsNotSupported) {
@@ -409,9 +406,7 @@ TEST(RoundTrip, DateTimeIsNotSupported) {
   try {
     gurka::do_action(Options::round_trip, map, {"A"}, "bicycle", options);
     FAIL() << "expected an error";
-  } catch (const valhalla_exception_t& e) {
-    EXPECT_EQ(e.code, 145);
-  }
+  } catch (const valhalla_exception_t& e) { EXPECT_EQ(e.code, 145); }
 }
 
 TEST(RoundTrip, PassesSeveralLocations) {
@@ -498,9 +493,7 @@ TEST(RoundTrip, Limits) {
     try {
       gurka::do_action(Options::round_trip, map, {"A"}, "bicycle", options);
       FAIL() << "expected an error";
-    } catch (const valhalla_exception_t& e) {
-      EXPECT_EQ(e.code, code);
-    }
+    } catch (const valhalla_exception_t& e) { EXPECT_EQ(e.code, code); }
   }
 }
 
@@ -513,9 +506,9 @@ TEST(RoundTrip, LeavesAStopTheWayItArrived) {
     F--G--H--C
   )";
   const gurka::ways ways = {
-      {"SA", {{"highway", "residential"}}},   {"AVB", {{"highway", "residential"}}},
-      {"BC", {{"highway", "residential"}}},   {"CHGF", {{"highway", "residential"}}},
-      {"AG", {{"highway", "residential"}}},   {"FS", {{"highway", "residential"}}},
+      {"SA", {{"highway", "residential"}}}, {"AVB", {{"highway", "residential"}}},
+      {"BC", {{"highway", "residential"}}}, {"CHGF", {{"highway", "residential"}}},
+      {"AG", {{"highway", "residential"}}}, {"FS", {{"highway", "residential"}}},
   };
   const auto layout = gurka::detail::map_to_coordinates(ascii_map, 100);
   auto map = gurka::buildtiles(layout, ways, {}, {}, "test/data/gurka_round_trip_stop");
@@ -745,9 +738,7 @@ TEST(RoundTrip, StopsExpandingAtTheEdgeLimit) {
   try {
     gurka::do_action(Options::round_trip, map, {"S"}, "bicycle", request("2.6"));
     FAIL() << "expected an error";
-  } catch (const valhalla_exception_t& e) {
-    EXPECT_EQ(e.code, 447);
-  }
+  } catch (const valhalla_exception_t& e) { EXPECT_EQ(e.code, 447); }
 
   map.config.put("thor.max_round_trip_expansion_edges", 1000);
   EXPECT_NO_THROW(gurka::do_action(Options::round_trip, map, {"S"}, "bicycle", request("2.6")));
