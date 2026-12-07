@@ -27,6 +27,7 @@
       "transit_available",
       "expansion",
       "centroid",
+      "round_trip",
       "status",
       "tile"
     ],

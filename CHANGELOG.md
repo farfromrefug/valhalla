@@ -3,6 +3,7 @@
 * **Bug Fix**
    * FIXED: `cycleway:both` was ignored when resolving `cycle_lane`, so roads with a lane on both sides read as having none
 * **Enhancement**
+   * ADDED: `round_trip` action that returns loops of a given length from a location, optionally through other locations, built from one expansion and routes that avoid the way out
 
 ## Release Date: 2026-07-24 Valhalla 3.8.3
 * **Removed**
